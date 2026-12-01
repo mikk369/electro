@@ -105,12 +105,12 @@ or custom SVG charts, `@react-native-async-storage/async-storage`, `expo-notific
 ## 6. Phases
 1. ✅ **Setup**: Expo project, dependencies, git
 2. ✅ **Main screen**: API client, current price, stats, list view, toggles (KM, MWh, 15min, Homme)
-3. **Charts**: bar and line views, country comparison table
-4. **Calculators**: planner (cheapest window), bill comparison
-5. **Notifications**: planner reminders, cheap/expensive price alerts, background refresh
-6. **Production + History**: Tootmine modal, price history back to 2013, cache
-7. **Widgets**: SwiftUI widgets via apple-targets + App Group
-8. **Release**: icon, splash screen, Apple Developer account ($99/yr), TestFlight, App Store
+3. ✅ **Charts**: bar and line views, country comparison table
+4. ✅ **Calculators**: planner (cheapest window), bill comparison
+5. ✅ **Notifications**: planner reminders, cheap/expensive price alerts, background refresh
+6. ✅ **Production + History**: Tootmine modal, price history back to 2013, cache
+7. ✅ **Widgets** (code written, needs EAS build to test): SwiftUI widgets via apple-targets; they fetch prices from Elering themselves, so no App Group is needed
+8. **Release**: ✅ icon + splash · ⬜ Apple Developer account ($99/yr) · ⬜ appleTeamId in app.json · ⬜ eas build · ⬜ TestFlight · ⬜ App Store
 
 ## 7. Things to decide
 - ✅ Name: **Electro**. Palette: teal #00C2A8, amber #FFC233, violet #7C8CFF on night blue #0E1726. Icon still to do.

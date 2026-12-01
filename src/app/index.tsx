@@ -1,43 +1,38 @@
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GridButton } from '@/components/buttons';
+import { GridButton, IconButton } from '@/components/buttons';
+import { PriceBars, PriceLine } from '@/components/charts/price-charts';
 import { PriceList } from '@/components/price-list';
-import { useNow, usePrices } from '@/hooks/use-prices';
-import {
-  cheapestWindow,
-  convert,
-  priceLevel,
-  stats,
-  toSlots,
-  unitLabel,
-  type Unit,
-} from '@/lib/prices';
+import { Loading } from '@/components/ui';
+import { useNow } from '@/hooks/use-async';
+import { cheapestWindow, convert, priceLevel, sliceRange, stats, toSlots, unitLabel } from '@/lib/prices';
 import { dayStart, formatDateEt, formatHM, formatHMS } from '@/lib/time';
+import { usePrices } from '@/state/prices';
+import { useSettings } from '@/state/settings';
 import { colors, levelColors } from '@/theme';
 
 const HOUR = 3_600_000;
 
 export default function HomeScreen() {
   const { data, error, loading, reload } = usePrices();
+  const { settings, update } = useSettings();
+  const { vat, unit, hourly, view } = settings;
   const now = useNow(1000);
-
   const [day, setDay] = useState<'today' | 'tomorrow'>('today');
-  const [hourly, setHourly] = useState(true);
-  const [vat, setVat] = useState(true);
-  const [unit, setUnit] = useState<Unit>('ckwh');
 
   const todayStart = dayStart(now);
   const tomorrowStart = dayStart(now, 1);
   const afterStart = dayStart(now, 2);
 
   const todaySlots = useMemo(
-    () => toSlots((data?.ee ?? []).filter((p) => p.ts >= todayStart && p.ts < tomorrowStart), hourly),
+    () => toSlots(sliceRange(data?.ee ?? [], todayStart, tomorrowStart), hourly),
     [data, todayStart, tomorrowStart, hourly],
   );
   const tomorrowSlots = useMemo(
-    () => toSlots((data?.ee ?? []).filter((p) => p.ts >= tomorrowStart && p.ts < afterStart), hourly),
+    () => toSlots(sliceRange(data?.ee ?? [], tomorrowStart, afterStart), hourly),
     [data, tomorrowStart, afterStart, hourly],
   );
 
@@ -47,10 +42,25 @@ export default function HomeScreen() {
   const current = currentIdx >= 0 ? todaySlots[currentIdx] : undefined;
   const st = stats(slots);
   const cheapest = cheapestWindow(slots, HOUR, isToday ? (current?.start ?? now) : 0);
+  const listIndex = isToday ? currentIdx : -1;
 
-  const fmt = (eurMwh: number) => convert(eurMwh, unit, vat).toFixed(2);
-  const comingSoon = (name: string) =>
-    Alert.alert(name, 'See vaade valmib järgmistes arendusetappides.');
+  const fmt = (eurMwh: number) => convert(eurMwh, unit, vat).toFixed(unit === 'ckwh' ? 2 : 1);
+
+  const chart =
+    view === 'bars' ? (
+      <PriceBars slots={slots} currentIndex={listIndex} unit={unit} vat={vat} />
+    ) : view === 'line' ? (
+      <PriceLine slots={slots} currentIndex={listIndex} unit={unit} vat={vat} />
+    ) : (
+      <PriceList
+        slots={slots}
+        currentIndex={listIndex}
+        unit={unit}
+        vat={vat}
+        refreshing={loading}
+        onRefresh={reload}
+      />
+    );
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -60,30 +70,38 @@ export default function HomeScreen() {
           <View style={styles.logo}>
             <Text style={styles.logoText}>⚡</Text>
           </View>
-          <Text style={styles.brandText}>ELECTRO · BÖRSIHIND</Text>
+          <Text style={styles.brandText}>ELECTRO</Text>
           <Text style={styles.flag}>🇪🇪</Text>
           <View style={[styles.badge, error ? styles.badgeOff : null]}>
             <View style={[styles.dot, { backgroundColor: error ? colors.danger : levelColors[0] }]} />
             <Text style={styles.badgeText}>{error ? 'OFFLINE' : 'LIVE'}</Text>
           </View>
+          <View style={styles.spacer} />
+          <IconButton icon="ellipsis-vertical" onPress={() => router.push('/settings')} />
         </View>
 
         <View style={styles.priceRow}>
-          <Text
-            style={[
-              styles.bigPrice,
-              { color: current ? levelColors[priceLevel(current.price)] : colors.muted },
-            ]}>
-            {current ? fmt(current.price) : '–'}
-          </Text>
-          <Text style={styles.bigUnit}>{unitLabel(unit)}</Text>
+          <View style={styles.priceBlock}>
+            <Text style={styles.subtle}>
+              {current ? `HETKE BÖRSIHIND ${formatHM(current.start)}–${formatHM(current.end)}` : 'HETKE BÖRSIHIND'}
+            </Text>
+            <View style={styles.priceLine}>
+              <Text
+                style={[styles.bigPrice, { color: current ? levelColors[priceLevel(current.price)] : colors.muted }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit>
+                {current ? fmt(current.price) : '–'}
+              </Text>
+              <Text style={styles.bigUnit}>{unitLabel(unit)}</Text>
+            </View>
+          </View>
+          <View style={styles.views}>
+            <IconButton icon="list" active={view === 'list'} onPress={() => update({ view: 'list' })} />
+            <IconButton icon="bar-chart" active={view === 'bars'} onPress={() => update({ view: 'bars' })} />
+            <IconButton icon="trending-up" active={view === 'line'} onPress={() => update({ view: 'line' })} />
+          </View>
         </View>
-        <Text style={styles.subtle}>
-          {current ? `Hetkel ${formatHM(current.start)}–${formatHM(current.end)}` : ' '}
-          {vat ? ' · koos KM-ga' : ' · ilma KM-ta'}
-        </Text>
 
-        {/* Stats */}
         <View style={styles.stats}>
           <Stat label="MIN" value={st ? fmt(st.min) : '–'} />
           <Stat label="KESKM" value={st ? fmt(st.avg) : '–'} />
@@ -97,16 +115,16 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* Day label */}
       <View style={styles.dayRow}>
         <Text style={styles.dayLabel}>{isToday ? 'TÄNA' : 'HOMME'}</Text>
-        <Text style={styles.dayDate}>{formatDateEt(isToday ? todayStart : tomorrowStart)}</Text>
+        <Text style={styles.dayDate}>
+          {formatDateEt(isToday ? todayStart : tomorrowStart)} · {vat ? 'koos KM-ga' : 'ilma KM-ta'}
+        </Text>
       </View>
 
-      {/* List */}
-      <View style={styles.listArea}>
+      <View style={styles.content}>
         {!data && loading ? (
-          <ActivityIndicator color={colors.accent} style={styles.center} />
+          <Loading />
         ) : !data && error ? (
           <View style={styles.center}>
             <Text style={styles.message}>Hindu ei õnnestunud laadida.</Text>
@@ -117,25 +135,16 @@ export default function HomeScreen() {
         ) : slots.length === 0 ? (
           <View style={styles.center}>
             <Text style={styles.message}>
-              {isToday
-                ? 'Tänaseid hindu pole saadaval.'
-                : 'Homsed hinnad avaldatakse tavaliselt umbes kell 14:00.'}
+              {isToday ? 'Tänaseid hindu pole saadaval.' : 'Homsed hinnad avaldatakse tavaliselt umbes kell 14:00.'}
             </Text>
           </View>
         ) : (
-          <PriceList
-            key={`${day}-${hourly}`}
-            slots={slots}
-            currentIndex={isToday ? currentIdx : -1}
-            unit={unit}
-            vat={vat}
-            refreshing={loading}
-            onRefresh={reload}
-          />
+          <View key={`${day}-${hourly}-${view}`} style={styles.content}>
+            {chart}
+          </View>
         )}
       </View>
 
-      {/* Bottom panel */}
       <View style={styles.bottom}>
         <View style={styles.clockCard}>
           <Text style={styles.clock}>{formatHMS(now)}</Text>
@@ -143,32 +152,26 @@ export default function HomeScreen() {
         </View>
         <View style={styles.grid}>
           <GridButton label="Homme" active={!isToday} onPress={() => setDay(isToday ? 'tomorrow' : 'today')} />
-          <GridButton label="15min" active={!hourly} onPress={() => setHourly((h) => !h)} />
-          <GridButton label="KM" active={vat} onPress={() => setVat((v) => !v)} />
-          <GridButton label="MWh" active={unit === 'mwh'} onPress={() => setUnit((u) => (u === 'mwh' ? 'ckwh' : 'mwh'))} />
+          <GridButton label="15min" active={!hourly} onPress={() => update({ hourly: !hourly })} />
+          <GridButton label="KM" active={vat} onPress={() => update({ vat: !vat })} />
+          <GridButton
+            label="MWh"
+            active={unit === 'mwh'}
+            onPress={() => update({ unit: unit === 'mwh' ? 'ckwh' : 'mwh' })}
+          />
         </View>
         <View style={styles.grid}>
-          <GridButton label="Ajalugu" onPress={() => comingSoon('Ajalugu')} />
-          <GridButton label="Kalkulaator" onPress={() => comingSoon('Kalkulaator')} />
-          <GridButton label="Tootmine" onPress={() => comingSoon('Tootmine')} />
-          <GridButton label="Võrdlus" onPress={() => comingSoon('Võrdlus')} />
+          <GridButton label="Ajalugu" onPress={() => router.push('/history')} />
+          <GridButton label="Kalkulaator" onPress={() => router.push('/calculator')} />
+          <GridButton label="Tootmine" onPress={() => router.push('/production')} />
+          <GridButton label="Võrdlus" onPress={() => router.push('/compare')} />
         </View>
       </View>
     </SafeAreaView>
   );
 }
 
-function Stat({
-  label,
-  value,
-  highlight,
-  wide,
-}: {
-  label: string;
-  value: string;
-  highlight?: boolean;
-  wide?: boolean;
-}) {
+function Stat({ label, value, highlight, wide }: { label: string; value: string; highlight?: boolean; wide?: boolean }) {
   return (
     <View style={[styles.stat, wide && styles.statWide]}>
       <Text style={styles.statLabel} numberOfLines={1}>
@@ -185,6 +188,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: 20, paddingTop: 8, gap: 4 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  spacer: { flex: 1 },
   logo: {
     width: 32,
     height: 32,
@@ -196,7 +200,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoText: { fontSize: 16, color: colors.amber },
-  brandText: { color: colors.muted, fontSize: 12, fontWeight: '700', letterSpacing: 2 },
+  brandText: { color: colors.text, fontSize: 13, fontWeight: '800', letterSpacing: 3 },
   flag: { fontSize: 16 },
   badge: {
     flexDirection: 'row',
@@ -212,13 +216,16 @@ const styles = StyleSheet.create({
   badgeOff: { borderColor: 'rgba(242,92,84,0.4)', backgroundColor: 'rgba(242,92,84,0.1)' },
   dot: { width: 6, height: 6, borderRadius: 3 },
   badgeText: { color: colors.text, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 10 },
-  bigPrice: { fontSize: 56, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  bigUnit: { color: colors.muted, fontSize: 18, fontWeight: '600' },
-  subtle: { color: colors.faint, fontSize: 12 },
+  priceRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 12 },
+  priceBlock: { flex: 1 },
+  priceLine: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  views: { flexDirection: 'row', gap: 6, marginBottom: 12 },
+  bigPrice: { fontSize: 54, fontWeight: '800', fontVariant: ['tabular-nums'], flexShrink: 1 },
+  bigUnit: { color: colors.muted, fontSize: 17, fontWeight: '600' },
+  subtle: { color: colors.faint, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   stats: {
     flexDirection: 'row',
-    marginTop: 12,
+    marginTop: 10,
     padding: 12,
     borderRadius: 14,
     backgroundColor: colors.surface,
@@ -233,20 +240,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingTop: 14,
     paddingBottom: 4,
   },
   dayLabel: { color: colors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 2 },
   dayDate: { color: colors.muted, fontSize: 12 },
-  listArea: { flex: 1 },
+  content: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
   message: { color: colors.muted, fontSize: 14, textAlign: 'center' },
-  retry: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: colors.accentSoft,
-  },
+  retry: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10, backgroundColor: colors.accentSoft },
   retryText: { color: colors.text, fontWeight: '600' },
   bottom: {
     paddingHorizontal: 16,

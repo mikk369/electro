@@ -1,4 +1,4 @@
-const BASE = 'https://dashboard.elering.ee/api';
+export const BASE = 'https://dashboard.elering.ee/api';
 
 export const COUNTRIES = ['ee', 'lv', 'lt', 'fi'] as const;
 export type Country = (typeof COUNTRIES)[number];

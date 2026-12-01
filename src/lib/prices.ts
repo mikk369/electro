@@ -84,3 +84,36 @@ export function priceLevel(eurMwh: number): 0 | 1 | 2 | 3 {
   if (c < 15) return 2;
   return 3;
 }
+
+/** Points with start in [from, to). */
+export function sliceRange(points: PricePoint[], from: number, to: number): PricePoint[] {
+  return points.filter((p) => p.ts >= from && p.ts < to);
+}
+
+export type Window = { start: number; end: number; avg: number };
+
+/**
+ * Every window of `n` consecutive slots that is still running at `from` and
+ * starts before `latestStart`. Slots must be sorted and contiguous.
+ */
+export function windowsFrom(slots: Slot[], n: number, from: number, latestStart: number): Window[] {
+  const out: Window[] = [];
+  if (n < 1) return out;
+  const prefix = [0];
+  for (const s of slots) prefix.push(prefix[prefix.length - 1] + s.price);
+  for (let i = 0; i + n <= slots.length; i++) {
+    if (slots[i].end <= from) continue;
+    if (slots[i].start >= latestStart) break;
+    out.push({
+      start: Math.max(slots[i].start, from),
+      end: slots[i + n - 1].end,
+      avg: (prefix[i + n] - prefix[i]) / n,
+    });
+  }
+  return out;
+}
+
+/** Price of 1 kWh in euros. */
+export function eurPerKwh(eurMwh: number, vat: boolean): number {
+  return ((vat ? eurMwh * VAT : eurMwh) / 1000);
+}

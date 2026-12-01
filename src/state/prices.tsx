@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { fetchPrices, type PriceData } from '@/api/elering';
+import { scheduleAlerts } from '@/lib/alerts';
 import { dayStart } from '@/lib/time';
+import { reloadWidgets } from '@/lib/widget';
+import { useSettings } from '@/state/settings';
 
 const REFRESH_MS = 10 * 60 * 1000;
 
@@ -17,8 +20,12 @@ function getPrices(): Promise<Result> {
   );
 }
 
-/** Today's + tomorrow's prices, refreshed every 10 min and when the app comes to the foreground. */
-export function usePrices() {
+type Ctx = { data: PriceData | null; error: string | null; loading: boolean; reload: () => void };
+const PricesContext = createContext<Ctx | null>(null);
+
+/** Shares today's + tomorrow's prices (all countries) with every screen. */
+export function PricesProvider({ children }: { children: ReactNode }) {
+  const { settings, ready } = useSettings();
   const [data, setData] = useState<PriceData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +36,6 @@ export function usePrices() {
     setLoading(false);
   }, []);
 
-  /** User-triggered refresh (pull-to-refresh / retry) that shows a spinner. */
   const reload = useCallback(() => {
     setLoading(true);
     getPrices().then(apply);
@@ -48,15 +54,20 @@ export function usePrices() {
     };
   }, [apply]);
 
-  return { data, error, loading, reload };
+  // Whenever prices or alert settings change: reschedule alerts and refresh home-screen widgets.
+  useEffect(() => {
+    if (!data || !ready) return;
+    scheduleAlerts(data.ee, settings).catch(() => {});
+    reloadWidgets();
+  }, [data, ready, settings]);
+
+  return (
+    <PricesContext.Provider value={{ data, error, loading, reload }}>{children}</PricesContext.Provider>
+  );
 }
 
-/** Current time, updated every `intervalMs`. */
-export function useNow(intervalMs = 1000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
+export function usePrices(): Ctx {
+  const ctx = useContext(PricesContext);
+  if (!ctx) throw new Error('usePrices must be used inside PricesProvider');
+  return ctx;
 }
