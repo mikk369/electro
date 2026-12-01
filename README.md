@@ -29,6 +29,24 @@ Built with Expo (React Native + TypeScript, Expo Router), exported for the web o
 - **Offline:** the app opens fast and shows the last loaded prices without internet (service worker + local cache).
 - **App icon:** a yellow ⚡ inside a teal ring on night blue.
 
+## Add Electro to the iPhone home screen
+
+1. Open **https://iamelectro.webcodes.ee** in **Safari**. It has to be Safari, not Chrome or a browser inside
+   Facebook or Instagram. Only Safari can add web apps to the home screen.
+2. Wait until the prices load.
+3. Tap the **Share** button, the square with an arrow pointing up. In newer iOS versions it may be behind the
+   **⋯** menu.
+4. Scroll down and tap **Add to Home Screen** ("Lisa avakuvale").
+5. The name is already **Electro**. If you see **Open as Web App**, leave it on. Tap **Add**.
+6. A yellow ⚡ icon appears on the home screen. Always open Electro from there. It opens full screen and works
+   offline.
+
+**If the icon is a screenshot instead of the ⚡ logo,** remove it, open
+`https://iamelectro.webcodes.ee/apple-touch-icon.png` in Safari to check that it loads, then add the app
+again.
+
+**After an update,** open Electro, swipe it away to close it completely, and open it again.
+
 ## Test in the browser
 
 ```powershell
