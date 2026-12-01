@@ -2,7 +2,7 @@
  * Production server for Electro (for pm2 on zone.ee or any Node host).
  *
  *   npx expo export -p web           # builds dist/
- *   PORT=3000 node server.js         # or: pm2 start ecosystem.config.js
+ *   PORT=3456 node server.js         # or: pm2 start ecosystem.config.js
  *
  * Serves static files from dist/client and pages + /api routes from dist/server.
  */
@@ -11,7 +11,7 @@ const http = require('node:http');
 const path = require('node:path');
 const { createRequestHandler } = require('expo-server/adapter/http');
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3456;
 const HOST = process.env.HOST || '0.0.0.0';
 const CLIENT_DIR = path.join(__dirname, 'dist', 'client');
 const SERVER_DIR = path.join(__dirname, 'dist', 'server');
