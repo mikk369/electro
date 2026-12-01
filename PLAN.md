@@ -1,4 +1,4 @@
-# Börsihind app: plan
+# Electro: plan
 
 iOS app (Android for free) that shows the Nord Pool exchange electricity price for Estonia
 and its neighbours, with calculators, notifications, production data and home-screen widgets.
@@ -104,7 +104,7 @@ or custom SVG charts, `@react-native-async-storage/async-storage`, `expo-notific
 
 ## 6. Phases
 1. ✅ **Setup**: Expo project, dependencies, git
-2. **Main screen**: API client, current price, stats, list view, toggles (KM, MWh, 15min, Homme)
+2. ✅ **Main screen**: API client, current price, stats, list view, toggles (KM, MWh, 15min, Homme)
 3. **Charts**: bar and line views, country comparison table
 4. **Calculators**: planner (cheapest window), bill comparison
 5. **Notifications**: planner reminders, cheap/expensive price alerts, background refresh
@@ -113,7 +113,7 @@ or custom SVG charts, `@react-native-async-storage/async-storage`, `expo-notific
 8. **Release**: icon, splash screen, Apple Developer account ($99/yr), TestFlight, App Store
 
 ## 7. Things to decide
-- App name and icon. Use your own design and branding, not another app's.
+- ✅ Name: **Electro**. Palette: teal #00C2A8, amber #FFC233, violet #7C8CFF on night blue #0E1726. Icon still to do.
 - Whether to show network fees (Elektrilevi võrgutasu) in the price, which would make the price
   shown the user's real total cost
 - Whether LV/LT/FI production data is worth the ENTSO-E integration in v1
