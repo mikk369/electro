@@ -68,6 +68,27 @@ npx eas-cli@latest deploy --prod
 The command prints your URL (for example `https://electro.expo.app`). On the iPhone, open it in **Safari** → Share →
 **Add to Home Screen**.
 
+## Self-host with Node + pm2 (e.g. zone.ee)
+
+On the server, in the subdomain folder (it must be empty for the `.`):
+
+```bash
+git clone <repo-url> .
+npm ci
+npx expo export -p web
+pm2 start ecosystem.config.js     # set PORT in ecosystem.config.js first
+pm2 save
+```
+
+Update after changes:
+
+```bash
+git pull && npm ci && npx expo export -p web && pm2 restart electro
+```
+
+`server.js` serves `dist/client` (static files) and `dist/server` (pages + `/api` routes). Point the
+domain at the Node port in the host's control panel and turn on HTTPS (needed for the PWA).
+
 ## Update after changes
 
 1. Change the code and check it with `npx expo start --web`.
