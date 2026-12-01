@@ -5,8 +5,8 @@
  * - Elering data (/api/elering/...): network first, cached copy when offline.
  * Bump VERSION to force-drop old caches.
  */
-const VERSION = 'electro-v1';
-const SHELL = ['/', '/manifest.json', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
+const VERSION = 'electro-v2';
+const SHELL = ['/', '/manifest.json', '/favicon-32.png', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png'];
 const PAGE_TIMEOUT_MS = 2500;
 
 self.addEventListener('install', (event) => {
