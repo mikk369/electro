@@ -57,8 +57,6 @@ export default function HomeScreen() {
         currentIndex={listIndex}
         unit={unit}
         vat={vat}
-        refreshing={loading}
-        onRefresh={reload}
       />
     );
 
@@ -72,10 +70,10 @@ export default function HomeScreen() {
           </View>
           <Text style={styles.brandText}>ELECTRO</Text>
           <Text style={styles.flag}>🇪🇪</Text>
-          <View style={[styles.badge, error ? styles.badgeOff : null]}>
+          <Pressable onPress={reload} style={[styles.badge, error ? styles.badgeOff : null]}>
             <View style={[styles.dot, { backgroundColor: error ? colors.danger : levelColors[0] }]} />
-            <Text style={styles.badgeText}>{error ? 'OFFLINE' : 'LIVE'}</Text>
-          </View>
+            <Text style={styles.badgeText}>{loading ? '…' : error ? 'OFFLINE' : 'LIVE'}</Text>
+          </Pressable>
           <View style={styles.spacer} />
           <IconButton icon="ellipsis-vertical" onPress={() => router.push('/settings')} />
         </View>

@@ -1,4 +1,5 @@
-export const BASE = 'https://dashboard.elering.ee/api';
+/** Same-origin proxy to https://dashboard.elering.ee/api (see src/app/api/elering). */
+export const BASE = '/api/elering';
 
 export const COUNTRIES = ['ee', 'lv', 'lt', 'fi'] as const;
 export type Country = (typeof COUNTRIES)[number];

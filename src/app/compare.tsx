@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { COUNTRIES } from '@/api/elering';
 import { Segmented } from '@/components/buttons';
+import { ScrollToRow } from '@/components/scroll-to-row';
 import { FLAGS, Loading, ScreenHeader } from '@/components/ui';
 import { useNow } from '@/hooks/use-async';
 import { convert, priceLevel, sliceRange, stats, toSlots, unitLabel } from '@/lib/prices';
@@ -87,16 +88,11 @@ export default function CompareScreen() {
           {day === 'tomorrow' ? 'Homsed hinnad avaldatakse tavaliselt umbes kell 14:00.' : 'Andmed puuduvad.'}
         </Text>
       ) : (
-        <FlatList
-          key={`${day}-${hourly}`}
-          data={rows}
-          keyExtractor={(r) => String(r.start)}
-          getItemLayout={(_, index) => ({ length: ROW_H, offset: ROW_H * index, index })}
-          initialScrollIndex={currentIdx > 2 ? currentIdx - 2 : 0}
-          renderItem={({ item, index }) => {
+        <ScrollToRow key={`${day}-${hourly}`} index={currentIdx} rowHeight={ROW_H}>
+          {rows.map((item, index) => {
             const isCur = index === currentIdx;
             return (
-              <View style={[styles.row, isCur && styles.rowCurrent, currentIdx >= 0 && index < currentIdx && styles.past]}>
+              <View key={item.start} style={[styles.row, isCur && styles.rowCurrent, currentIdx >= 0 && index < currentIdx && styles.past]}>
                 {isCur && <View style={styles.marker} />}
                 <Text style={[styles.time, styles.timeCol, isCur && styles.timeCur]}>
                   {formatHM(item.start)}
@@ -115,8 +111,8 @@ export default function CompareScreen() {
                 })}
               </View>
             );
-          }}
-        />
+          })}
+        </ScrollToRow>
       )}
     </SafeAreaView>
   );

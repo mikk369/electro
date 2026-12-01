@@ -1,4 +1,6 @@
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { ScrollToRow } from '@/components/scroll-to-row';
 
 import { convert, priceLevel, type Slot, type Unit } from '@/lib/prices';
 import { formatHM } from '@/lib/time';
@@ -11,11 +13,9 @@ type Props = {
   currentIndex: number; // -1 when the current slot is not in this list
   unit: Unit;
   vat: boolean;
-  refreshing: boolean;
-  onRefresh: () => void;
 };
 
-export function PriceList({ slots, currentIndex, unit, vat, refreshing, onRefresh }: Props) {
+export function PriceList({ slots, currentIndex, unit, vat }: Props) {
   const max = Math.max(...slots.map((s) => s.price), 1);
 
   return (
@@ -25,21 +25,14 @@ export function PriceList({ slots, currentIndex, unit, vat, refreshing, onRefres
         <Text style={[styles.headCell, styles.priceCol]}>HIND</Text>
         <Text style={[styles.headCell, styles.barCol]}>GRAAFIK</Text>
       </View>
-      <FlatList
-        data={slots}
-        keyExtractor={(s) => String(s.start)}
-        getItemLayout={(_, index) => ({ length: ROW_H, offset: ROW_H * index, index })}
-        initialScrollIndex={currentIndex > 2 ? currentIndex - 2 : 0}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.muted} />
-        }
-        renderItem={({ item, index }) => {
+      <ScrollToRow index={currentIndex} rowHeight={ROW_H}>
+        {slots.map((item, index) => {
           const isCurrent = index === currentIndex;
           const isPast = currentIndex >= 0 && index < currentIndex;
           const color = levelColors[priceLevel(item.price)];
           const pct = Math.max(3, (Math.max(0, item.price) / max) * 100);
           return (
-            <View style={[styles.row, isCurrent && styles.rowCurrent, isPast && styles.rowPast]}>
+            <View key={item.start} style={[styles.row, isCurrent && styles.rowCurrent, isPast && styles.rowPast]}>
               {isCurrent && <View style={styles.marker} />}
               <Text style={[styles.time, styles.timeCol, isCurrent && styles.timeCurrent]}>
                 {formatHM(item.start)}–{formatHM(item.end)}
@@ -52,8 +45,8 @@ export function PriceList({ slots, currentIndex, unit, vat, refreshing, onRefres
               </View>
             </View>
           );
-        }}
-      />
+        })}
+      </ScrollToRow>
     </View>
   );
 }

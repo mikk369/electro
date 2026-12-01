@@ -10,13 +10,11 @@ export type Settings = {
   unit: Unit;
   hourly: boolean;
   view: ChartView;
-  /** Price alerts ("cheap starts" / "expensive starts") */
-  alertsOn: boolean;
   /** s/kWh incl. VAT */
   cheapBelow: number;
   /** s/kWh incl. VAT */
   expensiveAbove: number;
-  /** Planner reminder lead time in minutes */
+  /** Calendar alarm lead time in minutes */
   reminderMin: number;
 };
 
@@ -25,7 +23,6 @@ export const DEFAULT_SETTINGS: Settings = {
   unit: 'ckwh',
   hourly: true,
   view: 'list',
-  alertsOn: false,
   cheapBelow: 5,
   expensiveAbove: 15,
   reminderMin: 10,
@@ -33,7 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const KEY = 'electro:settings:v1';
 
-/** Read settings from storage (also used by the background task). */
+/** Read settings from storage (localStorage on the web). */
 export async function loadSettings(): Promise<Settings> {
   try {
     const raw = await AsyncStorage.getItem(KEY);

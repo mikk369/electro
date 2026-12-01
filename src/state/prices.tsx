@@ -1,22 +1,32 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { fetchPrices, type PriceData } from '@/api/elering';
-import { scheduleAlerts } from '@/lib/alerts';
 import { dayStart } from '@/lib/time';
-import { reloadWidgets } from '@/lib/widget';
-import { useSettings } from '@/state/settings';
 
 const REFRESH_MS = 10 * 60 * 1000;
+const CACHE_KEY = 'electro:prices:v1';
 
 type Result = { data: PriceData; error: null } | { data: null; error: string };
 
-/** Fetch today's + tomorrow's prices (Tallinn days). Never throws. */
+/** Fetch today's + tomorrow's prices (Tallinn days) and remember them for offline use. Never throws. */
 function getPrices(): Promise<Result> {
   const now = Date.now();
   return fetchPrices(dayStart(now), dayStart(now, 2)).then(
-    (data) => ({ data, error: null }),
+    (data) => {
+      AsyncStorage.setItem(CACHE_KEY, JSON.stringify(data)).catch(() => {});
+      return { data, error: null };
+    },
     (e: unknown) => ({ data: null, error: e instanceof Error ? e.message : String(e) }),
+  );
+}
+
+/** Last successfully loaded prices (localStorage on the web). */
+function getCachedPrices(): Promise<PriceData | null> {
+  return AsyncStorage.getItem(CACHE_KEY).then(
+    (raw) => (raw ? (JSON.parse(raw) as PriceData) : null),
+    () => null,
   );
 }
 
@@ -25,7 +35,6 @@ const PricesContext = createContext<Ctx | null>(null);
 
 /** Shares today's + tomorrow's prices (all countries) with every screen. */
 export function PricesProvider({ children }: { children: ReactNode }) {
-  const { settings, ready } = useSettings();
   const [data, setData] = useState<PriceData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +51,10 @@ export function PricesProvider({ children }: { children: ReactNode }) {
   }, [apply]);
 
   useEffect(() => {
+    // Show the last known prices immediately, then refresh from the network.
+    getCachedPrices().then((cached) => {
+      if (cached) setData((current) => current ?? cached);
+    });
     const refresh = () => getPrices().then(apply);
     refresh();
     const id = setInterval(refresh, REFRESH_MS);
@@ -53,13 +66,6 @@ export function PricesProvider({ children }: { children: ReactNode }) {
       sub.remove();
     };
   }, [apply]);
-
-  // Whenever prices or alert settings change: reschedule alerts and refresh home-screen widgets.
-  useEffect(() => {
-    if (!data || !ready) return;
-    scheduleAlerts(data.ee, settings).catch(() => {});
-    reloadWidgets();
-  }, [data, ready, settings]);
 
   return (
     <PricesContext.Provider value={{ data, error, loading, reload }}>{children}</PricesContext.Provider>

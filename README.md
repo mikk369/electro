@@ -1,60 +1,91 @@
 # ⚡ Electro
 
-Estonian electricity exchange prices (Nord Pool via Elering) on iPhone: live price, charts, country
-comparison, calculators, alerts, production data, history back to 2013, and home-screen widgets.
+Estonian electricity exchange prices (Nord Pool via Elering) as a **PWA for iPhone**: live price,
+charts, country comparison, calculators, calendar reminders, production data and history back to
+2013. No App Store and no Apple Developer account needed.
 
-Built with Expo (React Native + TypeScript). See [PLAN.md](PLAN.md) for the full plan.
+Built with Expo (React Native + TypeScript, Expo Router), exported for the web only. See
+[PLAN.md](PLAN.md) for the full plan.
 
 ## What's in the app
 
 - **Main screen:**
   - List, bar and line chart views. The current hour is highlighted and auto-scrolled into view.
-  - The ⋮ menu opens Settings.
+  - The ⋮ menu opens Settings. Tap the **LIVE** badge to refresh.
   - Your choices are remembered: view, KM (VAT), MWh, 15min.
 - **Võrdlus:** EE / LV / LT / FI table for today or tomorrow, with daily averages.
 - **Kalkulaator:**
   - **Planeeri:** enter power, duration and "mitte enne kella". It finds the cheapest time, which can run past
     midnight, and shows the cost, the saving versus the most expensive time, and the cost if you start right away.
-    **Telli teavitus** sends you a reminder before the start.
+    **Lisa kalendrisse** adds it to the iPhone Calendar with an alarm before the start.
   - **Arve:** compares the exchange package against a fixed package using the last 30 days of real prices and your
     usage profile (ühtlane / päev / õhtu / öö).
-- **Teavitused:** "soodne hind algab" and "kallis hind algab" alerts, using thresholds you set in Settings.
+- **Reminders:** in Settings, upcoming cheap ("soodne") and expensive ("kallis") periods, using your thresholds,
+  can be added to the calendar in one tap. The Calendar reminds you even when Electro is closed.
 - **Tootmine:** Estonia's renewable %, total MW, consumption and import/export. It has a bar or donut view, an hourly
   table for today, and 7/30/90-day history.
 - **Ajalugu:** daily, monthly or yearly price averages back to 2013, with countries you can switch on and off. The
   first full load takes about 2 seconds, and past years are then saved on the phone.
-- **Widgets:** a small current-price widget and a medium/large chart widget. Both fetch prices themselves and have a
-  refresh button.
-- **App icon and splash screen:** a yellow ⚡ inside a teal ring on night blue.
+- **Offline:** the app opens fast and shows the last loaded prices without internet (service worker + local cache).
+- **App icon:** a yellow ⚡ inside a teal ring on night blue.
 
-## Run on your phone (Expo Go)
+## Test in the browser
 
 ```powershell
 npm install
-npx expo start
+npx expo start --web          # dev server with hot reload: http://localhost:8081
 ```
 
-Scan the QR code with the iPhone camera. Use a **PowerShell** terminal, because Git Bash doesn't show the QR code.
-Sign in to the same Expo account in the CLI (`npx expo login`) and in Expo Go.
+To test the real production build, including the service worker and offline mode:
 
-Expo Go can't run the widgets or background refresh. Everything else works.
+```powershell
+npx expo export -p web
+npx expo serve                # http://localhost:8081
+```
 
-## Build the real iOS app (no Mac needed)
+In Chrome or Edge, open DevTools → toggle the device toolbar (iPhone size) → Application tab to see the
+manifest and service worker. Tick **Offline** on the Network tab to test offline mode.
 
-1. Join the Apple Developer Program ($99/yr).
-2. Add your Team ID to `app.json` → `expo.ios.appleTeamId` (needed for the widget target).
-3. `npx eas-cli@latest build --profile development --platform ios`: a dev build with widgets, installed via QR code.
-4. `npx eas-cli@latest build --profile production --platform ios`, then `npx eas-cli@latest submit -p ios` for TestFlight / App Store.
+To try it on your iPhone before publishing, open `http://<PC-IP>:8081` in Safari while on the same Wi-Fi.
+"Add to Home Screen" and offline mode need HTTPS, though, so test those after publishing.
+
+## Publish (EAS Hosting)
+
+One time only:
+
+```powershell
+npx eas-cli@latest login      # same account as expo.dev
+npx eas-cli@latest init       # links the project (adds a projectId to app.json)
+```
+
+Every release:
+
+```powershell
+npx expo export -p web
+npx eas-cli@latest deploy --prod
+```
+
+The command prints your URL (for example `https://electro.expo.app`). On the iPhone, open it in **Safari** → Share →
+**Add to Home Screen**.
+
+## Update after changes
+
+1. Change the code and check it with `npx expo start --web`.
+2. `npx expo export -p web` then `npx eas-cli@latest deploy --prod`.
+3. On the iPhone, open Electro. The new version loads in the background. Close and reopen the app once to see it.
+4. If you change `public/sw.js`, bump `VERSION` inside it so old caches are cleared.
 
 ## Project layout
 
 ```
-src/app/            screens: index (main), compare, calculator, production, history, settings
-src/api/            Elering prices, history aggregation (cached), production data
-src/lib/            time (Tallinn tz), price math, alerts, background task, widget reload
-src/state/          settings (persisted) + shared prices
-src/components/     list, charts (svg), buttons, ui
-targets/widget/     SwiftUI home-screen widgets (small price + medium/large chart)
+public/              manifest.json, sw.js (service worker), PWA icons
+src/app/             screens: index (main), compare, calculator, production, history, settings
+src/app/+html.tsx    HTML head: PWA meta tags, safe area, no bounce, service worker registration
+src/app/api/         Elering proxy (Elering blocks direct browser calls) + .ics calendar route
+src/api/             Elering prices, history aggregation (cached), production data
+src/lib/             time (Tallinn tz), price math, calendar, dialog
+src/state/           settings (persisted) + shared prices (offline cache)
+src/components/      list, charts (svg), buttons, ui
 ```
 
 Data: [Elering dashboard API](https://dashboard.elering.ee/api). No key needed.

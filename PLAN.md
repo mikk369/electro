@@ -1,14 +1,25 @@
 # Electro: plan
 
-iOS app (Android for free) that shows the Nord Pool exchange electricity price for Estonia
-and its neighbours, with calculators, notifications, production data and home-screen widgets.
+**PWA** (installable web app) for iPhone that shows the Nord Pool exchange electricity price for
+Estonia and its neighbours, with calculators, calendar reminders, production data and history.
+Install it on the iPhone with Safari → Share → "Add to Home Screen". No App Store and no Apple
+Developer account needed.
 
-**Stack:** Expo (React Native + TypeScript, expo-router), built in the cloud with EAS Build,
-so no Mac is needed. Developed on Windows and tested on iPhone with Expo Go or a dev build.
+**Stack:** Expo (React Native + TypeScript, Expo Router) exported as a **web-only** app
+(`web.output: "server"`), hosted on **EAS Hosting** (`eas deploy`). React Native components run in
+the browser through react-native-web.
+
+> **Change on 2026-12-01:** the native iOS build (EAS Build, Swift widgets, native notifications,
+> background tasks) was dropped in favour of a PWA, so no Apple Developer account is needed.
+> See phase 9.
 
 ---
 
 ## 1. Data sources (Elering, free, no API key)
+
+Elering sends no CORS headers, so a browser can't call it directly. The app calls same-origin
+**API routes** that forward to Elering: `/api/elering/nps/price` and `/api/elering/system/with-plan`
+(`src/app/api/elering/`).
 
 | Data | Endpoint | Notes |
 |---|---|---|
@@ -46,7 +57,7 @@ so no Mac is needed. Developed on Windows and tested on iPhone with Expo Go or a
   - Mini heat-strip of today's and tomorrow's prices
   - Finds the cheapest continuous window (sliding window over the 15-min prices), then shows
     the cost, the saving vs the peak window, and the cost if started now
-  - **Telli teavitus**: schedules a local notification X minutes before the start
+  - **Lisa kalendrisse**: adds a calendar event with an alarm X minutes before the start
 - **Arve** (bill comparison, börs vs fixed):
   - Inputs: monthly kWh, fixed price (s/kWh), seller margin for exchange (s/kWh), monthly fee
   - Optional consumption profile (flat / evening-heavy / night-heavy)
@@ -65,55 +76,54 @@ so no Mac is needed. Developed on Windows and tested on iPhone with Expo Go or a
 - Cache downloaded history on the device so old data is not fetched again
 
 ### 2.6 Settings (⋮)
-- Default view, VAT default, colour thresholds (cheap / expensive), notification preferences
+- Default view, VAT default, colour thresholds (cheap / expensive), calendar alarm lead time, cheap/expensive periods to the calendar
 
-## 3. Notifications
-All of these are **local notifications** (`expo-notifications`), so no server is needed:
-- Device reminder from the planner
-- "Cheap price starts / expensive price starts": after prices are fetched, the app
-  schedules notifications for the user's thresholds
-- Background refresh (`expo-background-task`) fetches tomorrow's prices after 14:00 and
-  reschedules the notifications. iOS decides when background tasks actually run, so the
-  app also reschedules every time it is opened.
-- Later, if this needs to be 100% reliable: a small server plus remote push. Not in v1.
+## 3. Reminders (calendar instead of push notifications)
+Safari web apps can't schedule notifications for later, and real Web Push would need a server
+with a scheduler. Instead the app creates **calendar events with an alarm** (`.ics` from the
+`/api/ics` route). The iPhone Calendar then reminds you even when Electro is closed.
+- Planner (Kalkulaator → Planeeri): **Lisa kalendrisse** adds the cheapest window with an alarm
+  X minutes before it starts.
+- Settings: upcoming **cheap/expensive periods**, using your thresholds, can be added to the
+  calendar in one go.
+- Later option: real Web Push (iOS 16.4+ for home-screen apps) with VAPID keys plus a scheduled
+  server job.
 
-## 4. Home-screen widgets (the hardest part)
-iOS widgets **must be written in SwiftUI (WidgetKit)**; React Native code cannot run there.
-- Use `@bacons/apple-targets` (Expo config plugin) to add a widget target to the project.
-- The app writes prices to a shared **App Group** storage, and the widget reads them from there.
-- Widget 1 (small): "Hetkel 19:00–20:00 · 20.08 s/kWh" with a refresh button
-- Widget 2 (medium/large): bar chart for today/tomorrow with a current-hour highlight
-- EAS Build compiles the Swift code in the cloud, but iterating on widget UI without a Mac
-  is slow. Leave this phase until last.
+## 4. Offline & speed (service worker)
+- `public/sw.js`: hashed bundles, fonts and icons are cached first. Pages are fetched from the
+  network first with a 2.5 s timeout, then fall back to the cache. Elering data comes from the
+  network first, or from the cache when offline.
+- The last loaded prices are also kept in localStorage (AsyncStorage) and shown at startup.
+- Home-screen **widgets are not possible** for a PWA on iOS.
 
 ## 5. Project structure
 ```
-src/
-  app/                 expo-router screens (index, calculator, production, history, compare, settings)
-  api/elering.ts       fetch + types + unit conversion
-  lib/prices.ts        min/max/avg, cheapest window, hourly aggregation, colour levels
-  lib/notifications.ts scheduling
-  lib/storage.ts       cache + settings (AsyncStorage)
-  components/          PriceHeader, StatsRow, PriceList, PriceBars, PriceLine, Toggles, Clock
-  theme.ts             dark navy theme + price colours
-targets/widget/        SwiftUI widget (phase 6)
+public/              manifest.json, sw.js, icon-192/512.png, apple-touch-icon.png
+src/app/             screens: index, compare, calculator, production, history, settings
+src/app/+html.tsx    HTML head (PWA meta tags, safe area, no bounce, SW registration)
+src/app/api/         Elering proxy + .ics calendar route (run on EAS Hosting)
+src/api/             price / history / production clients
+src/lib/             time (Tallinn tz), price math, calendar, dialog
+src/state/           settings (persisted) + shared prices (offline cache)
+src/components/      lists, charts (svg), buttons, ui
 ```
-Libraries: `@tanstack/react-query` (fetching/caching), `react-native-svg` + `victory-native`
-or custom SVG charts, `@react-native-async-storage/async-storage`, `expo-notifications`,
-`expo-background-task`, `date-fns-tz`.
 
 ## 6. Phases
-1. ✅ **Setup**: Expo project, dependencies, git
-2. ✅ **Main screen**: API client, current price, stats, list view, toggles (KM, MWh, 15min, Homme)
+1. ✅ **Setup**: Expo project, git
+2. ✅ **Main screen**: current price, stats, list view, toggles (KM, MWh, 15min, Homme)
 3. ✅ **Charts**: bar and line views, country comparison table
 4. ✅ **Calculators**: planner (cheapest window), bill comparison
-5. ✅ **Notifications**: planner reminders, cheap/expensive price alerts, background refresh
-6. ✅ **Production + History**: Tootmine modal, price history back to 2013, cache
-7. ✅ **Widgets** (code written, needs EAS build to test): SwiftUI widgets via apple-targets; they fetch prices from Elering themselves, so no App Group is needed
-8. **Release**: ✅ icon + splash · ⬜ Apple Developer account ($99/yr) · ⬜ appleTeamId in app.json · ⬜ eas build · ⬜ TestFlight · ⬜ App Store
+5. ✅ **Reminders**: calendar events (.ics) for the planner and for cheap/expensive periods
+6. ✅ **Production + History**: Tootmine, price history back to 2013, cache
+7. ❌ **Widgets**: dropped (not possible in a PWA)
+8. ✅ **Icon**: Electro ⚡ icon, PWA icons
+9. ✅ **PWA**: web-only, Elering proxy, manifest, service worker, offline data, iPhone safe
+   area / no bounce / no input zoom
+10. ⬜ **Publish**: `eas deploy --prod`, then add to the iPhone home screen
 
 ## 7. Things to decide
-- ✅ Name: **Electro**. Palette: teal #00C2A8, amber #FFC233, violet #7C8CFF on night blue #0E1726. Icon still to do.
+- ✅ Name: **Electro**. Palette: teal #00C2A8, amber #FFC233, violet #7C8CFF on night blue #0E1726. Icon done.
 - Whether to show network fees (Elektrilevi võrgutasu) in the price, which would make the price
   shown the user's real total cost
-- Whether LV/LT/FI production data is worth the ENTSO-E integration in v1
+- Whether LV/LT/FI production data is worth an ENTSO-E integration (needs a free API key)
+- Whether to add real Web Push (needs a small server and scheduler)

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { COUNTRIES } from '@/api/elering';
@@ -9,6 +9,7 @@ import { IconButton, Segmented } from '@/components/buttons';
 import { Donut, StackedBars } from '@/components/charts/basic-charts';
 import { Card, COUNTRY_NAMES, ErrorView, FLAGS, Loading, ScreenHeader, SectionLabel } from '@/components/ui';
 import { useAsync, useNow } from '@/hooks/use-async';
+import { showMessage } from '@/lib/dialog';
 import { formatHM } from '@/lib/time';
 import { colors } from '@/theme';
 
@@ -22,7 +23,7 @@ export default function ProductionScreen() {
 
   const pickCountry = (c: (typeof COUNTRIES)[number]) => {
     if (c !== 'ee') {
-      Alert.alert(
+      showMessage(
         COUNTRY_NAMES[c],
         'Läti, Leedu ja Soome tootmisandmed vajavad ENTSO-E andmeallikat. See lisandub hiljem.',
       );

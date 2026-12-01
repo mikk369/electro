@@ -1,41 +1,24 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Segmented, Stepper } from '@/components/buttons';
+import { PrimaryButton, Segmented, Stepper } from '@/components/buttons';
 import { Card, ScreenHeader, SectionLabel } from '@/components/ui';
-import {
-  cancelReminder,
-  ensureNotificationPermission,
-  listPlanReminders,
-  sendTestNotification,
-  type PlanReminder,
-} from '@/lib/alerts';
-import { formatDateEt, formatHM } from '@/lib/time';
+import { useNow } from '@/hooks/use-async';
+import { addToCalendar, pricePeriods } from '@/lib/calendar';
+import { formatHM, tallinnParts } from '@/lib/time';
+import { usePrices } from '@/state/prices';
 import { useSettings } from '@/state/settings';
 import { colors, levelColors } from '@/theme';
 
 export default function SettingsScreen() {
   const { settings, update } = useSettings();
-  const [reminders, setReminders] = useState<PlanReminder[]>([]);
+  const { data } = usePrices();
+  const now = useNow(60_000);
 
-  const refreshReminders = useCallback(() => {
-    listPlanReminders().then(setReminders, () => {});
-  }, []);
-  useEffect(refreshReminders, [refreshReminders]);
-
-  const needPermission = async () => {
-    if (await ensureNotificationPermission()) return true;
-    Alert.alert('Teavitused on keelatud', 'Luba Electro teavitused telefoni seadetes.');
-    return false;
-  };
-
-  const toggleAlerts = async (on: boolean) => {
-    if (on && !(await needPermission())) return;
-    update({ alertsOn: on });
-  };
+  const periods = pricePeriods(data?.ee ?? [], settings.cheapBelow, settings.expensiveAbove, now);
+  const today = tallinnParts(now).day;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -64,11 +47,8 @@ export default function SettingsScreen() {
         </Card>
 
         <Card>
-          <SectionLabel>HINNATEAVITUSED</SectionLabel>
-          <Row label="Teavita, kui algab soodne või kallis hind">
-            <Switch value={settings.alertsOn} onValueChange={toggleAlerts} trackColor={{ true: colors.accent }} />
-          </Row>
-          <View style={[styles.field, !settings.alertsOn && styles.disabled]}>
+          <SectionLabel>SOODSAD JA KALLID AJAD KALENDRISSE</SectionLabel>
+          <View style={styles.field}>
             <Text style={styles.fieldLabel}>
               <Text style={{ color: levelColors[0] }}>● </Text>Soodne, kui hind alla (koos KM-ga)
             </Text>
@@ -82,7 +62,7 @@ export default function SettingsScreen() {
               suffix="s/kWh"
             />
           </View>
-          <View style={[styles.field, !settings.alertsOn && styles.disabled]}>
+          <View style={styles.field}>
             <Text style={styles.fieldLabel}>
               <Text style={{ color: levelColors[3] }}>● </Text>Kallis, kui hind üle (koos KM-ga)
             </Text>
@@ -96,16 +76,8 @@ export default function SettingsScreen() {
               suffix="s/kWh"
             />
           </View>
-          <Text style={styles.hint}>
-            Teavitused planeeritakse teadaolevate hindade põhjal. Homsed hinnad lisanduvad pärast kella 14, kui äpp
-            värskendab andmeid (avamisel või taustal).
-          </Text>
-        </Card>
-
-        <Card>
-          <SectionLabel>SEADME MEELDETULETUSED</SectionLabel>
           <View style={styles.field}>
-            <Text style={styles.fieldLabel}>Meeldetuletus enne käivitust</Text>
+            <Text style={styles.fieldLabel}>Kalendri meeldetuletus enne algust</Text>
             <Stepper
               value={settings.reminderMin}
               onChange={(reminderMin) => update({ reminderMin })}
@@ -115,35 +87,40 @@ export default function SettingsScreen() {
               suffix="min"
             />
           </View>
-          {reminders.length === 0 ? (
-            <Text style={styles.hint}>Tellitud meeldetuletusi pole. Telli need kalkulaatorist.</Text>
+
+          {periods.length === 0 ? (
+            <Text style={styles.hint}>Teadaolevate hindade järgi pole eesootavaid sooduid ega kalleid perioode.</Text>
           ) : (
-            reminders.map((r) => (
-              <View key={r.id} style={styles.reminder}>
-                <View style={styles.reminderText}>
-                  <Text style={styles.reminderTime}>
-                    {formatDateEt(r.start)} {formatHM(r.start)}
+            <View style={styles.periods}>
+              {periods.map((p) => (
+                <View key={p.start} style={styles.period}>
+                  <Text style={[styles.periodDot, { color: p.kind === 'cheap' ? levelColors[0] : levelColors[3] }]}>●</Text>
+                  <Text style={styles.periodTime}>
+                    {tallinnParts(p.start).day === today ? 'Täna' : 'Homme'} {formatHM(p.start)}–{formatHM(p.end)}
                   </Text>
-                  <Text style={styles.hint}>{r.body}</Text>
+                  <Text style={styles.periodPrice}>{p.avg.toFixed(2)} s/kWh</Text>
                 </View>
-                <Pressable hitSlop={8} onPress={() => cancelReminder(r.id).then(refreshReminders)}>
-                  <Ionicons name="trash-outline" size={20} color={colors.danger} />
-                </Pressable>
-              </View>
-            ))
+              ))}
+            </View>
           )}
-          <Pressable
-            style={styles.link}
-            onPress={async () => {
-              if (await needPermission()) await sendTestNotification();
-            }}>
-            <Ionicons name="notifications-outline" size={16} color={colors.accent} />
-            <Text style={styles.linkText}>Saada testteavitus</Text>
-          </Pressable>
+          {periods.length > 0 ? (
+            <PrimaryButton
+              label={`Lisa kalendrisse (${periods.length})`}
+              icon="calendar-outline"
+              onPress={() => addToCalendar(periods, settings.reminderMin)}
+            />
+          ) : null}
+          <Text style={styles.hint}>
+            iPhone&apos;i kalender tuletab meelde ka siis, kui Electro on suletud. Homsed hinnad lisanduvad umbes kell 14.
+          </Text>
         </Card>
 
         <Card>
           <SectionLabel>INFO</SectionLabel>
+          <Text style={styles.hint}>
+            Paigalda iPhone&apos;is: Safari → Jaga → &quot;Lisa avakuvale&quot;. Viimati laaditud hinnad on nähtavad ka
+            ilma internetita.
+          </Text>
           <Text style={styles.hint}>
             Hinnad: Nord Pool päev-ette turg Eleringi kaudu. Tootmisandmed: Elering. Hinnad ei sisalda võrgutasusid ega
             müüja marginaali.
@@ -171,11 +148,10 @@ const styles = StyleSheet.create({
   rowLabel: { flex: 1, color: colors.text, fontSize: 15 },
   field: { gap: 8 },
   fieldLabel: { color: colors.muted, fontSize: 13 },
-  disabled: { opacity: 0.4 },
   hint: { color: colors.faint, fontSize: 12, lineHeight: 17 },
-  reminder: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  reminderText: { flex: 1 },
-  reminderTime: { color: colors.text, fontWeight: '700' },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 4 },
-  linkText: { color: colors.accent, fontWeight: '600' },
+  periods: { gap: 6 },
+  period: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  periodDot: { fontSize: 12 },
+  periodTime: { flex: 1, color: colors.text, fontSize: 14, fontVariant: ['tabular-nums'] },
+  periodPrice: { color: colors.muted, fontSize: 13, fontVariant: ['tabular-nums'] },
 });

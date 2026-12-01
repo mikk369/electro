@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { fetchPrices, type PricePoint } from '@/api/elering';
 import { PrimaryButton, Segmented, Stepper } from '@/components/buttons';
 import { Card, ErrorView, Loading, ScreenHeader, SectionLabel } from '@/components/ui';
 import { useAsync, useNow } from '@/hooks/use-async';
-import { ensureNotificationPermission, schedulePlanReminder } from '@/lib/alerts';
+import { addToCalendar } from '@/lib/calendar';
 import {
   convert,
   eurPerKwh,
@@ -164,18 +164,19 @@ function DayPlan({
   const worst = windows.length ? windows.reduce((a, b) => (b.avg > a.avg ? b : a)) : null;
   const first = windows[0] ?? null;
 
-  const remind = async () => {
+  const remind = () => {
     if (!best) return;
-    if (!(await ensureNotificationPermission())) {
-      Alert.alert('Teavitused on keelatud', 'Luba teavitused telefoni seadetes, et saada meeldetuletusi.');
-      return;
-    }
-    const fireAt = await schedulePlanReminder(
-      best.start,
+    addToCalendar(
+      [
+        {
+          start: best.start,
+          end: best.end,
+          title: '⚡ Käivita seade',
+          description: `Soodne aeg ${formatHM(best.start)}–${formatHM(best.end)} (${hours} h, ~${cost(best.avg).toFixed(2)} €). Electro`,
+        },
+      ],
       reminderMin,
-      `Soodne aeg algab kell ${formatHM(best.start)} (${hours} h, ~${cost(best.avg).toFixed(2)} €).`,
     );
-    Alert.alert('Meeldetuletus tellitud', `Saadame teavituse kell ${formatHM(fireAt)}.`);
   };
 
   return (
@@ -244,7 +245,8 @@ function DayPlan({
             value={`${cost(first.avg).toFixed(3)} €`}
             color={colors.text}
           />
-          <PrimaryButton label="Telli teavitus" icon="notifications-outline" onPress={remind} />
+          <PrimaryButton label="Lisa kalendrisse" icon="calendar-outline" onPress={remind} />
+          <Text style={styles.hint}>Kalender tuletab meelde {reminderMin} min enne algust.</Text>
         </View>
       ) : (
         <Text style={styles.muted}>Selleks ajaks pole piisavalt hinnaandmeid.</Text>
